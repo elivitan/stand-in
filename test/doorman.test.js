@@ -102,10 +102,10 @@ test('a copy that will not die is retried, never reported as gone', async () => 
 
 test('the sweep clears strays but leaves the template and other machines alone', async () => {
   const { doorman, platform } = setup()
-  platform.add('standin-stray')
-  platform.add('owner')
+  platform.add('standin-copy-stray')
+  platform.add('standin-owner')
   await doorman.sweep()
-  assert.deepEqual([...platform.sprites.keys()], ['template', 'owner'])
+  assert.deepEqual([...platform.sprites.keys()], ['template', 'standin-owner'])
 })
 
 test('a sweep does not disturb a guest who is just arriving', async () => {
@@ -163,10 +163,10 @@ test('after a crash mid-arrival, a new doorman cleans up from the book', async (
   t.after(() => rmSync(dir, { recursive: true }))
   const path = join(dir, 'book.json')
   const first = openBook(path)
-  first.page.visits.push({ copy: 'standin-half', guest: LEE, state: 'arriving', expiresAt: 1000, questions: [] })
+  first.page.visits.push({ copy: 'standin-copy-half', guest: LEE, state: 'arriving', expiresAt: 1000, questions: [] })
   first.save()
   const { doorman, platform, copies } = setup({ book: openBook(path) })
-  platform.add('standin-half')
+  platform.add('standin-copy-half')
   assert.equal(await doorman.sweep(), 0)
   assert.equal(copies().length, 0)
 })

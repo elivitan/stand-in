@@ -14,7 +14,7 @@ export function createDoorman({
   book,
   template,
   allowedHosts = [],
-  prefix = 'standin-',
+  prefix = 'standin-copy-',
   maxCopies = 10,
   maxQuestions = 40,
   maxLength = 2000,
