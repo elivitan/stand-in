@@ -91,8 +91,8 @@ export function createDoorman({
     visit.questions.push(entry)
     save()
 
-    // The question travels on stdin. It never becomes part of a command.
-    const out = await platform.exec(visit.copy, ANSWER, { stdin: JSON.stringify({ question }) })
+    // The question travels as a variable. It never becomes part of a command.
+    const out = await platform.exec(visit.copy, ANSWER, { env: { QUESTION: JSON.stringify(question) } })
     const reply = JSON.parse(out)
     entry.answer = String(reply.answer ?? '').slice(0, 8000)
     entry.known = reply.known === true

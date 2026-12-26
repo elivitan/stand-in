@@ -34,9 +34,9 @@ export function fakePlatform() {
       await step('write', name)
       need(name).files[path] = text
     },
-    async exec(name, argv, { stdin }) {
+    async exec(name, argv, { env }) {
       await step('exec', name)
-      const { question } = JSON.parse(stdin)
+      const question = JSON.parse(env.QUESTION)
       const bag = JSON.parse(need(name).files['/home/sprite/bag.json'])
       const hit = bag.items.find((i) => question.toLowerCase().includes(i.title.toLowerCase()))
       return JSON.stringify(hit ? { answer: hit.text, known: true } : { answer: 'I was not told.', known: false })

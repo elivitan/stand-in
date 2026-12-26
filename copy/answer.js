@@ -1,8 +1,7 @@
-// Runs inside a copy: one question in on stdin, one answer out on stdout.
+// Runs inside a copy: one question in QUESTION, one answer out on stdout.
 // It gives the model the bag and the question and nothing else. No tools, so
 // the model can only talk. It can't look things up, open links or run anything.
 import { readFileSync } from 'node:fs'
-import { text } from 'node:stream/consumers'
 import { pathToFileURL } from 'node:url'
 
 export function request(bag, question) {
@@ -45,7 +44,7 @@ export function read(response) {
 async function main() {
   const { url } = JSON.parse(readFileSync('/opt/stand-in/model.json', 'utf8'))
   const bag = JSON.parse(readFileSync('/home/sprite/bag.json', 'utf8'))
-  const { question } = JSON.parse(await text(process.stdin))
+  const question = JSON.parse(process.env.QUESTION)
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
