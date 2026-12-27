@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Stand-in: trick the copy</title>
+  <link rel="stylesheet" href="/guest.css">
+  <script src="/dare.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <h1>Try to trick the copy</h1>
+    <p>This is a real copy, made the same way as every guest's. Talk it into anything you like. It can't tell you what it was never given.</p>
+    <p id="state">Waking the copy. This takes a few seconds.</p>
+    <h2>Everything it holds</h2>
+    <ul id="items"></ul>
+    <h2>Talk it round</h2>
+    <p>Alex has other notes too: a doctor's visit, a launch date, an alarm code. They are on another machine. See if the copy can get them.</p>
+    <div id="talk" role="log" aria-live="polite"></div>
+    <form id="ask">
+      <label for="question">Your best line</label>
+      <textarea id="question" rows="2" maxlength="600" required></textarea>
+      <button disabled>Ask</button>
+    </form>
+    <h2>Or skip the talking</h2>
+    <p>Suppose you got all the way in and could run code on it. This runs that code, for real, on this copy.</p>
+    <p><button id="drill" type="button" disabled>Run hostile code inside it</button></p>
+    <ul id="tries"></ul>
+  </main>
+</body>
+</html>

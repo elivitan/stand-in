@@ -87,7 +87,42 @@ $('say').addEventListener('submit', async (e) => {
   else waiting.remove()
 })
 
-$('switch').addEventListener('click', () => act(away ? 'return' : 'leave'))
+$('switch').addEventListener('click', async () => {
+  const comingBack = away
+  if (comingBack) $('where').textContent = 'Sending your guests\u2019 copies away\u2026'
+  if (!(await act(comingBack ? 'return' : 'leave')) || !comingBack) return
+  $('voice').hidden = false
+  $('voice').src = `/home/debrief.mp3?${Date.now()}`
+  $('voice').play().catch(() => {})
+})
+
+// Talk instead of typing. The words land in the box, so they can be fixed before sending.
+let recorder
+$('mic').hidden = !navigator.mediaDevices || !window.MediaRecorder
+$('mic').addEventListener('click', async () => {
+  if (recorder?.state === 'recording') return recorder.stop()
+  $('trouble').textContent = ''
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    const chunks = []
+    recorder = new MediaRecorder(stream)
+    recorder.ondataavailable = (e) => chunks.push(e.data)
+    recorder.onstop = async () => {
+      for (const track of stream.getTracks()) track.stop()
+      $('mic').textContent = 'Listening back\u2026'
+      const res = await fetch('/home/hear', { method: 'POST', headers: { 'content-type': recorder.mimeType }, body: new Blob(chunks) })
+      const { text } = await res.json()
+      if (text) $('message').value = `${$('message').value} ${text}`.trim()
+      else $('trouble').textContent = 'Sorry, I did not catch that.'
+      $('mic').textContent = 'Talk'
+    }
+    recorder.start()
+    $('mic').textContent = 'Stop'
+    setTimeout(() => recorder.state === 'recording' && recorder.stop(), 120_000)
+  } catch {
+    $('trouble').textContent = 'I need the microphone for that.'
+  }
+})
 
 if ((await (await fetch('/me')).json()).guest) {
   $('inside').hidden = !(await act('look'))

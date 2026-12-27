@@ -14,10 +14,11 @@
     <div id="inside" hidden>
       <p><span id="where"></span> <button id="switch" type="button"></button></p>
       <div id="talk" role="log" aria-live="polite"></div>
+      <audio id="voice" controls hidden></audio>
       <form id="say">
         <label for="message">Tell your agent</label>
         <textarea id="message" rows="3" maxlength="8000" required></textarea>
-        <button>Send</button>
+        <button>Send</button> <button id="mic" type="button" hidden>Talk</button>
       </form>
       <p id="trouble" role="alert"></p>
       <section id="waiting"></section>

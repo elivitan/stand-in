@@ -10,18 +10,20 @@ const FILES = {
   '/': ['text/html', file('guest.html')],
   '/home': ['text/html', file('home.html')],
   '/home.js': ['text/javascript', file('home.js')],
+  '/dare': ['text/html', file('dare.html')],
+  '/dare.js': ['text/javascript', file('dare.js')],
   '/guest.js': ['text/javascript', file('guest.js')],
   '/guest.css': ['text/css', file('guest.css')],
 }
 const HALF_A_DAY = 12 * 3600_000
 const HEADERS = {
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'cache-control': 'no-store',
 }
 
-export function createWeb({ base, book, owner, ownerEmail, desk, doorman, signIn, now = Date.now }) {
+export function createWeb({ base, book, owner, ownerEmail, desk, doorman, signIn, voice, dare, now = Date.now }) {
   const sessions = (book.page.sessions ??= {})
   const origin = new URL(base).origin
   const secure = origin.startsWith('https:') ? '; Secure' : ''
@@ -74,6 +76,9 @@ export function createWeb({ base, book, owner, ownerEmail, desk, doorman, signIn
 
     const guest = guestOf(cookies)
     if (route === 'GET /me') return json(200, { owner, guest })
+    if (route === 'GET /home/debrief.mp3' && guest === ownerEmail && voice && book.page.debrief) {
+      return { status: 200, headers: { 'content-type': 'audio/mpeg' }, body: await voice.speak(book.page.debrief) }
+    }
     // Browsers always send Origin on a POST, so another site can't press our buttons.
     if (req.method !== 'POST' || req.headers.origin !== origin) return json(404, { error: 'not here' })
     if (route === 'POST /signout') {
@@ -81,9 +86,17 @@ export function createWeb({ base, book, owner, ownerEmail, desk, doorman, signIn
       book.save()
       return { ...json(200, {}), headers: { 'set-cookie': cookie('session', '', 0) } }
     }
+    // Open to anyone. It never touches the owner's side.
+    if (dare && route === 'POST /dare/look') return json(200, await dare.look())
+    if (dare && route === 'POST /dare/ask') return json(200, await dare.ask((await readJson(req)).question))
+    if (dare && route === 'POST /dare/drill') return json(200, await dare.drill())
     if (!guest) return json(401, { error: 'sign in first' })
     if (url.pathname.startsWith('/home/')) {
       if (guest !== ownerEmail) return json(403, { error: 'this page is not yours' })
+      if (route === 'POST /home/hear') {
+        if (!voice) throw new Refused('there is no voice here')
+        return json(200, { text: await voice.hear(await read(req, 3_000_000), req.headers['content-type'] ?? 'audio/webm') })
+      }
       return json(200, await atHome(route.slice('POST /home/'.length), await readJson(req)))
     }
     if (route === 'POST /arrive') {
@@ -112,12 +125,19 @@ const hash = (id) => createHash('sha256').update(id).digest('hex')
 const json = (status, value) => ({ status, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
 const redirect = (to, ...cookies) => ({ status: 302, headers: { location: to, 'set-cookie': cookies } })
 
-async function readJson(req) {
-  let text = ''
+async function read(req, limit) {
+  const chunks = []
+  let size = 0
   for await (const chunk of req) {
-    text += chunk
-    if (text.length > 20_000) throw new Refused('that message is too long')
+    size += chunk.length
+    if (size > limit) throw new Refused('that message is too long')
+    chunks.push(chunk)
   }
+  return Buffer.concat(chunks)
+}
+
+async function readJson(req) {
+  const text = (await read(req, 40_000)).toString()
   try {
     return JSON.parse(text) ?? {}
   } catch {

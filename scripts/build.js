@@ -1,6 +1,6 @@
 // Builds one of the two standing machines and seals it off from the network.
 //   MODEL_URL=... node scripts/build.js <org> template <name>
-//   MODEL_URL=... node scripts/build.js <org> owner <name>
+//   MODEL_URL=... VOICE_URL=... node scripts/build.js <org> owner <name>
 // The template is what guests' copies are made from. It never holds anything
 // personal. It also gets a checkpoint, taken after sealing, and prints its id.
 // Its name has to start with standin-copy-, or the door's key can't copy it.
@@ -11,10 +11,10 @@ import { flyFetch } from './fly-fetch.js'
 import { createSprites } from '../src/sprites.js'
 import { assertSealed } from '../src/doorman.js'
 
-const PROGRAMS = { template: ['copy/answer.js'], owner: ['owner/main.js', 'owner/agent.js'] }
+const PROGRAMS = { template: ['copy/answer.js', 'copy/drill.js'], owner: ['owner/main.js', 'owner/agent.js'] }
 
 const [org, kind, name] = process.argv.slice(2)
-const model = process.env.MODEL_URL
+const { MODEL_URL: model, VOICE_URL: voice } = process.env
 if (!PROGRAMS[kind] || !name || !model) throw new Error('usage: MODEL_URL=... node scripts/build.js <org> template|owner <name>')
 
 const fetch = flyFetch(org)
@@ -37,7 +37,7 @@ for (const file of PROGRAMS[kind]) {
   await sprites.writeFile(name, `/opt/stand-in/${basename(file)}`, text)
 }
 await sprites.writeFile(name, '/opt/stand-in/package.json', '{"type":"module"}')
-await sprites.writeFile(name, '/opt/stand-in/model.json', JSON.stringify({ url: model }))
+await sprites.writeFile(name, '/opt/stand-in/model.json', JSON.stringify({ url: model, ...(kind === 'owner' && { voice }) }))
 await send('POST', `/${name}/policy/network`, { rules: [{ domain: '*', action: 'deny' }] })
 assertSealed(await sprites.getNetworkPolicy(name), [])
 

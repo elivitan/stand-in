@@ -61,6 +61,7 @@ export function createDesk({ agent, book, doorman, owner, zone = 'UTC', now = Da
     page.suggestions = {}
     const { stillThere, guests } = await doorman.comeHome()
     const { reply } = await deliver({ guests })
+    page.debrief = reply
     remember('agent', reply)
     return { stillThere, guests, debrief: reply }
   }
@@ -77,7 +78,7 @@ export function createDesk({ agent, book, doorman, owner, zone = 'UTC', now = Da
         asked: visit?.questions.length ?? 0,
       }
     })
-    return { owner, away: page.away, talk: page.talk, waiting: waiting(), guests }
+    return { owner, away: page.away, talk: page.talk, waiting: waiting(), guests, debrief: Boolean(page.debrief) }
   }
 
   return { say, look, waiting, approve, turnDown, comeHome }

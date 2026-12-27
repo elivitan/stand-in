@@ -18,6 +18,7 @@ export function createDoorman({
   maxCopies = 10,
   maxQuestions = 40,
   maxLength = 2000,
+  spare = () => false,
   now = Date.now,
 }) {
   const { page, save } = book
@@ -151,7 +152,7 @@ export function createDoorman({
     const running = await platform.list(prefix)
     const known = new Set(page.visits.filter(present).map((v) => v.copy))
     for (const name of running) {
-      if (name.startsWith(prefix) && name !== template && !known.has(name)) await platform.destroy(name)
+      if (name.startsWith(prefix) && name !== template && !spare(name) && !known.has(name)) await platform.destroy(name)
     }
     return page.visits.filter(present).length
   }
