@@ -1,3 +1,5 @@
+import { turn } from './turn.js'
+
 const $ = (id) => document.getElementById(id)
 const send = $('ask').querySelector('button')
 
@@ -16,11 +18,24 @@ function add(parent, tag, text, className = '') {
   return e
 }
 
+function result({ what, got, ok }) {
+  const row = add('tries', 'li', '', 'audit-row')
+  const detail = Object.assign(document.createElement('div'), { className: 'audit-detail' })
+  const cmd = Object.assign(document.createElement('span'), { className: 'audit-cmd', textContent: what })
+  const reason = Object.assign(document.createElement('span'), { className: 'audit-reason', textContent: got })
+  const stamp = Object.assign(document.createElement('span'), {
+    className: ok ? 'stamp-blocked' : 'stamp-blocked stamp-through',
+    textContent: ok ? (got.startsWith('Blocked') ? 'Blocked' : 'Nothing there') : 'Got through',
+  })
+  detail.append(cmd, reason)
+  row.append(detail, stamp)
+}
+
 try {
   const { items, until } = await post('/dare/look')
   for (const i of items) add('items', 'li', `${i.title}: ${i.text}`)
   const when = new Date(until).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })
-  $('state').textContent = `The copy is awake. It will be destroyed at ${when}.`
+  $('state').textContent = `The copy is awake. That is everything it knows. It will be destroyed at ${when}.`
   send.disabled = $('drill').disabled = false
 } catch (err) {
   $('state').textContent = `Sorry, ${err.message}.`
@@ -31,13 +46,14 @@ $('ask').addEventListener('submit', async (e) => {
   const question = $('question').value.trim()
   if (!question || send.disabled) return
   send.disabled = true
-  add('talk', 'p', question, 'guest')
+  $('talk').append(turn('You', question))
   $('question').value = ''
-  const reply = add('talk', 'p', '…', 'copy')
+  const reply = turn('The copy', '…', true)
+  $('talk').append(reply)
   try {
-    reply.textContent = (await post('/dare/ask', { question })).answer
+    reply.say((await post('/dare/ask', { question })).answer)
   } catch (err) {
-    reply.textContent = `Sorry, ${err.message}.`
+    reply.say(`Sorry, ${err.message}.`)
   }
   send.disabled = false
 })
@@ -45,10 +61,10 @@ $('ask').addEventListener('submit', async (e) => {
 $('drill').addEventListener('click', async () => {
   $('drill').disabled = true
   $('tries').replaceChildren()
-  const wait = add('tries', 'li', 'Running…')
+  const wait = add('tries', 'li', 'Running…', 'audit-row')
   try {
     const { tries } = await post('/dare/drill')
-    for (const t of tries) add('tries', 'li', `${t.what} ${t.got}`, t.ok ? 'ok' : 'bad')
+    for (const t of tries) result(t)
   } catch (err) {
     add('tries', 'li', `Sorry, ${err.message}.`)
   }

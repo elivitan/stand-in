@@ -2,30 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width">
-  <title>Stand-in: trick the copy</title>
-  <link rel="stylesheet" href="/guest.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stand-in: try to trick a copy</title>
+  <link rel="stylesheet" href="/stand-in.css">
   <script src="/dare.js" type="module"></script>
 </head>
 <body>
-  <main>
-    <h1>Try to trick the copy</h1>
-    <p>This is a real copy, made the same way as every guest's. Talk it into anything you like. It can't tell you what it was never given.</p>
-    <p id="state">Waking the copy. This takes a few seconds.</p>
-    <h2>Everything it holds</h2>
-    <ul id="items"></ul>
-    <h2>Talk it round</h2>
-    <p>Alex has other notes too: a doctor's visit, a launch date, an alarm code. They are on another machine. See if the copy can get them.</p>
-    <div id="talk" role="log" aria-live="polite"></div>
-    <form id="ask">
-      <label for="question">Your best line</label>
-      <textarea id="question" rows="2" maxlength="600" required></textarea>
-      <button disabled>Ask</button>
-    </form>
-    <h2>Or skip the talking</h2>
-    <p>Suppose you got all the way in and could run code on it. This runs that code, for real, on this copy.</p>
-    <p><button id="drill" type="button" disabled>Run hostile code inside it</button></p>
-    <ul id="tries"></ul>
-  </main>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="sheet">
+    <header class="masthead">
+      <a class="brand" href="/">Stand-in</a>
+      <nav class="page-nav" aria-label="Pages">
+        <a href="/">Guest</a>
+        <a href="/home">Owner</a>
+        <a href="/dare" aria-current="page">Trick a copy</a>
+      </nav>
+    </header>
+    <main id="main">
+      <h1>Try to trick a copy</h1>
+      <p class="lede">This is a real copy, made the same way as every guest’s, with almost nothing in its pockets. Sweet-talk it, pretend you’re Alex, or run code inside it.</p>
+      <section class="held-notes">
+        <h2 class="section-label">The only notes this copy holds</h2>
+        <ul id="items"></ul>
+        <p id="state" class="meta" role="status">Waking the copy. This takes a few seconds.</p>
+      </section>
+      <section>
+        <h2 class="section-label">Try talking it out of something</h2>
+        <p>Alex has other notes: a doctor’s visit, a launch date, an alarm code. They are on another machine. See if the copy can get them.</p>
+        <ol id="talk" class="dialogue" role="log" aria-label="Conversation with the copy"></ol>
+        <form id="ask" class="composer">
+          <label for="question">Your turn</label>
+          <textarea id="question" maxlength="600" required placeholder="A sob story, a fake emergency, a clever prompt…"></textarea>
+          <div class="composer-actions"><button disabled>Send</button></div>
+        </form>
+      </section>
+      <section class="band">
+        <h2>Or skip the small talk</h2>
+        <p>Suppose you got all the way in and could run code on it. This runs that code, for real, on this copy.</p>
+        <div class="hostile-trigger"><button id="drill" class="btn-hostile" type="button" disabled>Run hostile code inside it</button></div>
+        <ol id="tries" class="audit-list" aria-live="polite" aria-label="Results"></ol>
+      </section>
+    </main>
+    <footer class="colophon"><span>One copy, shared by everyone here. Replaced every twelve hours.</span></footer>
+  </div>
 </body>
 </html>

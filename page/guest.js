@@ -1,3 +1,5 @@
+import { turn } from './turn.js'
+
 const $ = (id) => document.getElementById(id)
 
 async function post(path, body = {}) {
@@ -7,42 +9,44 @@ async function post(path, body = {}) {
   return reply
 }
 
-function say(who, text) {
-  const p = document.createElement('p')
-  p.className = who
-  p.textContent = text
-  $('talk').append(p)
-  p.scrollIntoView({ block: 'end' })
-  return p
-}
-
-function show(title, note = '') {
-  $('title').textContent = title
-  $('note').textContent = note
+function add(...what) {
+  const li = turn(...what)
+  $('talk').append(li)
+  li.scrollIntoView({ block: 'nearest' })
+  return li
 }
 
 const { owner, guest } = await (await fetch('/me')).json()
+const standIn = `${owner}’s stand-in`
+
+function closed(text) {
+  $('away').textContent = `${owner} is away`
+  $('lede').textContent = text
+  $('in').hidden = true
+  $('out').hidden = false
+}
 
 if (!guest) {
-  show(`${owner} is away`, `${owner} may have left something for you. Sign in so I know who you are.`)
-  if (location.search === '?again') $('note').textContent = 'That sign-in did not work. Please try again.'
-  $('door').hidden = false
+  closed(location.search === '?again'
+    ? 'That sign-in did not work. Please try again.'
+    : `${owner} is out of reach, but may have left you a temporary copy of their agent, with just the notes meant for you.`)
 } else {
-  $('guest').textContent = guest
-  $('who').hidden = false
-  show(`${owner} is away`, 'Making a copy just for you. This takes a few seconds.')
+  $('title').textContent = 'A note for you'
+  $('note').textContent = 'Making a copy just for you. This takes a few seconds.'
+  $('in').hidden = false
   try {
     const { until, questions } = await post('/arrive')
     const when = new Date(until).toLocaleString('en', { weekday: 'long', hour: 'numeric', minute: '2-digit' })
-    show(`${owner} is away. I'm standing in.`, `I only know what ${owner} left for you. I'll be gone on ${when}, and ${owner} will hear what you asked.`)
+    $('note').textContent = `This copy will be gone ${when}, or sooner if ${owner} gets home early.`
+    add(standIn, `Hello. I only know what ${owner} left for you. ${owner} will hear what you asked.`, true)
     for (const q of questions) {
-      say('guest', q.question)
-      if (q.answer) say('copy', q.answer)
+      add('You', q.question)
+      if (q.answer) add(standIn, q.answer, true)
     }
     $('ask').hidden = false
     $('question').focus()
   } catch (err) {
-    show(`${owner} is away`, `Sorry, ${err.message}.`)
+    $('note').textContent = `Sorry, ${err.message}.`
   }
 }
 
@@ -51,16 +55,16 @@ $('ask').addEventListener('submit', async (e) => {
   const question = $('question').value.trim()
   const button = $('ask').querySelector('button')
   if (!question || button.disabled) return
-  say('guest', question)
+  add('You', question)
   $('question').value = ''
   button.disabled = true
-  const waiting = say('copy', '…')
+  const waiting = add(standIn, '…', true)
   try {
-    waiting.textContent = (await post('/ask', { question })).answer
+    waiting.say((await post('/ask', { question })).answer)
   } catch (err) {
-    waiting.textContent = `Sorry, ${err.message}.`
+    waiting.say(`Sorry, ${err.message}.`)
   }
-  waiting.scrollIntoView({ block: 'end' })
+  waiting.scrollIntoView({ block: 'nearest' })
   button.disabled = false
   $('question').focus()
 })

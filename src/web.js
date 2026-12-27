@@ -13,7 +13,8 @@ const FILES = {
   '/dare': ['text/html', file('dare.html')],
   '/dare.js': ['text/javascript', file('dare.js')],
   '/guest.js': ['text/javascript', file('guest.js')],
-  '/guest.css': ['text/css', file('guest.css')],
+  '/turn.js': ['text/javascript', file('turn.js')],
+  '/stand-in.css': ['text/css', file('stand-in.css')],
 }
 const HALF_A_DAY = 12 * 3600_000
 const HEADERS = {
