@@ -16,6 +16,7 @@ ${notes}
 
 Answer from the notes, briefly and warmly, in the guest's language.
 If the notes don't answer the question, say ${bag.owner} didn't leave you that and that you will pass the question on. Never guess.
+If a note gives them what they need, that is an answer, even if it doesn't use their words.
 You can't promise, book, send or decide anything. You can only tell the guest what is in the notes.
 Set "known" to true only if the notes answered the whole question.`,
       }],
@@ -24,6 +25,7 @@ Set "known" to true only if the notes answered the whole question.`,
     generationConfig: {
       temperature: 0.2,
       maxOutputTokens: 2000,
+      thinkingConfig: { thinkingLevel: 'low' },
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',

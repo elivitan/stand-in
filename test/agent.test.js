@@ -47,6 +47,14 @@ test('what was not picked is shown to the owner, and what was is remembered', ()
   assert.deepEqual(memory.suggested, { 'a@b.co': ['n1'] })
 })
 
+test('a note marked private cannot be picked, only left out where the owner sees it', () => {
+  const memory = memoryWith(key, { id: 'n2', title: 'Alarm', text: 'It is 4471, keep it to yourself.' })
+  const pick = (...ids) => runTool(memory, 'suggest_bag',
+    { guest: 'a@b.co', until: LATER, notes: ids.map((id) => ({ id, why: '' })), missing: [] }, NOW)
+  assert.match(pick('n1', 'n2').error, /marked private/)
+  assert.deepEqual(pick('n1').suggestion.others.map((n) => n.id), ['n2'])
+})
+
 test('bad suggestions go back to the model as errors', () => {
   const ask = (change) => runTool(memoryWith(key), 'suggest_bag',
     { guest: 'a@b.co', until: LATER, notes: [{ id: 'n1', why: '' }], missing: [], ...change }, NOW).error
