@@ -1,15 +1,19 @@
-// Builds the one machine guests' copies are made from. It holds the answering
-// program and the model's address, never anything personal, and it is sealed
-// before the checkpoint is taken.
-//   MODEL_URL=... node scripts/build-template.js <org> <name>
+// Builds one of the two standing machines and seals it off from the network.
+//   MODEL_URL=... node scripts/build.js <org> template <name>
+//   MODEL_URL=... node scripts/build.js <org> owner <name>
+// The template is what guests' copies are made from. It never holds anything
+// personal. It also gets a checkpoint, taken after sealing, and prints its id.
 import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 import { flyFetch } from './fly-fetch.js'
 import { createSprites } from '../src/sprites.js'
 import { assertSealed } from '../src/doorman.js'
 
-const [org, name] = process.argv.slice(2)
+const PROGRAMS = { template: ['copy/answer.js'], owner: ['owner/main.js', 'owner/agent.js'] }
+
+const [org, kind, name] = process.argv.slice(2)
 const model = process.env.MODEL_URL
-if (!org || !name || !model) throw new Error('usage: MODEL_URL=... node scripts/build-template.js <org> <name>')
+if (!PROGRAMS[kind] || !name || !model) throw new Error('usage: MODEL_URL=... node scripts/build.js <org> template|owner <name>')
 
 const fetch = flyFetch(org)
 const sprites = createSprites({ token: '', fetch })
@@ -24,12 +28,17 @@ async function send(method, path, body) {
 }
 
 await send('POST', '', { name })
-await sprites.writeFile(name, '/opt/stand-in/answer.js', readFileSync(new URL('../copy/answer.js', import.meta.url), 'utf8'))
+for (const file of PROGRAMS[kind]) {
+  const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+  await sprites.writeFile(name, `/opt/stand-in/${basename(file)}`, text)
+}
 await sprites.writeFile(name, '/opt/stand-in/package.json', '{"type":"module"}')
 await sprites.writeFile(name, '/opt/stand-in/model.json', JSON.stringify({ url: model }))
 await send('POST', `/${name}/policy/network`, { rules: [{ domain: '*', action: 'deny' }] })
 assertSealed(await sprites.getNetworkPolicy(name), [])
 
-const checkpoint = `sealed-${Date.now()}`
-await send('POST', `/${name}/checkpoint`, { id: checkpoint })
-console.log(checkpoint)
+if (kind === 'template') {
+  const checkpoint = `sealed-${Date.now()}`
+  await send('POST', `/${name}/checkpoint`, { id: checkpoint })
+  console.log(checkpoint)
+}

@@ -26,6 +26,12 @@ export function createDoorman({
   const present = (v) => v.state !== 'gone'
   const visitOf = (email) => page.visits.find((v) => v.guest === email && present(v))
 
+  function goAway() {
+    page.away = true
+    page.visits = page.visits.filter(present)
+    save()
+  }
+
   function leaveBag(bag) {
     if (!page.away) throw new Refused('the owner is home')
     if (visitOf(bag.guest)) throw new Refused('this guest already has a copy')
@@ -162,7 +168,7 @@ export function createDoorman({
     return Object.values(guests)
   }
 
-  return { leaveBag, admit, ask, sweep, comeHome, debrief }
+  return { goAway, leaveBag, admit, ask, sweep, comeHome, debrief }
 }
 
 // A copy takes on the template's network rules. Check them on the copy itself

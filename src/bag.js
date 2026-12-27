@@ -41,27 +41,13 @@ function hasCardNumber(text) {
   return false
 }
 
-// note.for lists who may hear it: an address, "@company.com", or "anyone".
-export function isFor(note, email) {
-  const domain = email.slice(email.lastIndexOf('@'))
-  return (note.for ?? []).some((who) => {
-    const w = who.trim().toLowerCase()
-    return w === 'anyone' || w === email || w === domain
-  })
-}
-
-// What the owner is shown before packing.
-export function suggest(notes, guestEmail) {
-  const email = normalizeEmail(guestEmail)
-  return notes
-    .filter((note) => isFor(note, email))
-    .map((note) => ({
-      id: note.id,
-      title: note.title,
-      text: note.text,
-      fingerprint: fingerprint(note),
-      blocked: findSecret(`${note.title}\n${note.text}`),
-    }))
+// What the owner is shown before approving.
+export function review(notes) {
+  return notes.map((note) => ({
+    ...note,
+    fingerprint: fingerprint(note),
+    blocked: findSecret(`${note.title}\n${note.text}`),
+  }))
 }
 
 // approvals: { noteId: fingerprint }
@@ -73,7 +59,6 @@ export function pack({ owner, guestEmail, notes, approvals, expiresAt, now = Dat
   for (const [id, approved] of Object.entries(approvals)) {
     const note = notes.find((n) => n.id === id)
     if (!note) throw new Error(`note ${id} no longer exists`)
-    if (!isFor(note, email)) throw new Error(`note ${id} is not meant for ${email}`)
     if (fingerprint(note) !== approved) throw new Error(`note ${id} changed after it was approved`)
     const secret = findSecret(`${note.title}\n${note.text}`)
     if (secret) throw new Error(`note ${id} looks like it contains a ${secret}`)

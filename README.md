@@ -6,7 +6,15 @@ When you go away, each person who might look for you gets a temporary copy of
 your agent. The copy holds only what you packed for that person. It is destroyed
 on a set date, and you get a debrief of who asked what.
 
-Work in progress. So far: packing a bag (`src/bag.js`) and the doorman
-(`src/doorman.js`), tested against a fake platform. Nothing talks to Fly.io yet.
+Work in progress. What runs today, on real Sprites:
+
+- `owner/` is the agent I talk to. It keeps notes and suggests what to leave for
+  whom. It has no way to approve anything.
+- `src/desk.js` is where I approve, note by note, the exact words that get packed.
+- `src/doorman.js` makes a sealed copy per guest, carries their questions and
+  destroys it. No model in it.
+- `copy/answer.js` is all a copy can do: answer from its bag.
+
+Not built yet: signing guests in, the pages, the voice.
 
     npm test
