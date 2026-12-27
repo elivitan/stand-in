@@ -7,6 +7,7 @@ import { Refused } from './doorman.js'
 export function createDesk({ platform, book, doorman, machine, owner, zone = 'UTC', now = Date.now }) {
   const { page, save } = book
   page.suggestions ??= {}
+  page.talk ??= []
   let queue = Promise.resolve()
 
   // One message at a time: they share an inbox file.
@@ -19,10 +20,19 @@ export function createDesk({ platform, book, doorman, machine, owner, zone = 'UT
     return turn
   }
 
-  async function say(message) {
+  function remember(who, text) {
+    page.talk = [...page.talk, { who, text }].slice(-60)
+    save()
+  }
+
+  async function say(text) {
+    const message = String(text ?? '').trim()
+    if (!message) throw new Refused('say something first')
+    if (message.length > 8000) throw new Refused('that message is too long')
+    remember('owner', message)
     const { reply, suggestions } = await deliver({ message })
     for (const s of suggestions) page.suggestions[normalizeEmail(s.guest)] = s
-    save()
+    remember('agent', reply)
     return { reply, waiting: waiting() }
   }
 
@@ -53,8 +63,24 @@ export function createDesk({ platform, book, doorman, machine, owner, zone = 'UT
     page.suggestions = {}
     const { stillThere, guests } = await doorman.comeHome()
     const { reply } = await deliver({ guests })
+    remember('agent', reply)
     return { stillThere, guests, debrief: reply }
   }
 
-  return { say, waiting, approve, turnDown, comeHome }
+  // Everything the owner's page shows.
+  function look() {
+    const guests = Object.values(page.bags).map((bag) => {
+      const visit = page.visits.findLast((v) => v.guest === bag.guest && v.state !== 'gone')
+      return {
+        guest: bag.guest,
+        until: bag.expiresAt,
+        items: bag.items.map((i) => i.title),
+        here: Boolean(visit),
+        asked: visit?.questions.length ?? 0,
+      }
+    })
+    return { owner, away: page.away, talk: page.talk, waiting: waiting(), guests }
+  }
+
+  return { say, look, waiting, approve, turnDown, comeHome }
 }

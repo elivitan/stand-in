@@ -44,6 +44,8 @@ test('a suggestion lets nobody in until the owner approves it', async () => {
   await desk.say('Dana may come by')
   await assert.rejects(doorman.admit(DANA), Refused)
   desk.approve(DANA, tick(desk, 'n1', 'n2'))
+  await assert.rejects(doorman.admit(DANA), Refused, 'the owner is still home')
+  doorman.goAway()
   assert.equal((await doorman.admit(DANA)).state, 'ready')
   assert.deepEqual(desk.waiting(), [])
 })
@@ -73,6 +75,7 @@ test('coming home clears the copies even if the agent cannot answer', async () =
   const { desk, doorman, platform } = setup()
   await desk.say('Dana may come by')
   desk.approve(DANA, tick(desk, 'n1'))
+  doorman.goAway()
   await doorman.admit(DANA)
   platform.fail.owner = true
   await assert.rejects(desk.comeHome(), /asleep/)

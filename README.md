@@ -16,8 +16,9 @@ Work in progress. What runs today, on real Sprites:
 - `copy/answer.js` is all a copy can do: answer from its bag.
 
 - `src/signin.js` and `src/web.js` are the front door. Guests sign in by email
-  through WorkOS, then talk to their copy. Tested with a pretend WorkOS so far.
+  through WorkOS, then talk to their copy. The owner's page, `/home`, is behind the
+  same sign-in.
 
-Not built yet: the owner's page, the voice, the looks.
+Not built yet: hosting it, the voice, the looks.
 
     npm test

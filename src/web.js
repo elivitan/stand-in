@@ -8,6 +8,8 @@ import { Refused } from './doorman.js'
 const file = (name) => readFileSync(new URL(`../page/${name}`, import.meta.url))
 const FILES = {
   '/': ['text/html', file('guest.html')],
+  '/home': ['text/html', file('home.html')],
+  '/home.js': ['text/javascript', file('home.js')],
   '/guest.js': ['text/javascript', file('guest.js')],
   '/guest.css': ['text/css', file('guest.css')],
 }
@@ -19,7 +21,7 @@ const HEADERS = {
   'cache-control': 'no-store',
 }
 
-export function createWeb({ base, owner, doorman, signIn, now = Date.now }) {
+export function createWeb({ base, owner, ownerEmail, desk, doorman, signIn, now = Date.now }) {
   const sessions = new Map()
   const origin = new URL(base).origin
   const secure = origin.startsWith('https:') ? '; Secure' : ''
@@ -30,6 +32,17 @@ export function createWeb({ base, owner, doorman, signIn, now = Date.now }) {
     if (s && s.until > now()) return s.email
     sessions.delete(cookies.session)
     return null
+  }
+
+  async function atHome(action, body) {
+    if (action === 'say') await desk.say(body.message)
+    else if (action === 'approve') desk.approve(body.guest, body.approvals ?? {})
+    else if (action === 'turn-down') desk.turnDown(body.guest)
+    else if (action === 'take-back') await doorman.takeBack(body.guest)
+    else if (action === 'leave') doorman.goAway()
+    else if (action === 'return') await desk.comeHome()
+    else if (action !== 'look') throw new Refused('not here')
+    return desk.look()
   }
 
   async function handle(req) {
@@ -56,7 +69,7 @@ export function createWeb({ base, owner, doorman, signIn, now = Date.now }) {
       }
       const id = randomBytes(32).toString('base64url')
       sessions.set(id, { email, until: now() + HALF_A_DAY })
-      return redirect('/', cookie('session', id, HALF_A_DAY / 1000), cookie('signin', '', 0))
+      return redirect(email === ownerEmail ? '/home' : '/', cookie('session', id, HALF_A_DAY / 1000), cookie('signin', '', 0))
     }
 
     const guest = guestOf(cookies)
@@ -68,6 +81,10 @@ export function createWeb({ base, owner, doorman, signIn, now = Date.now }) {
       return { ...json(200, {}), headers: { 'set-cookie': cookie('session', '', 0) } }
     }
     if (!guest) return json(401, { error: 'sign in first' })
+    if (url.pathname.startsWith('/home/')) {
+      if (guest !== ownerEmail) return json(403, { error: 'this page is not yours' })
+      return json(200, await atHome(route.slice('POST /home/'.length), await readJson(req)))
+    }
     if (route === 'POST /arrive') {
       const visit = await doorman.admit(guest)
       return json(200, {

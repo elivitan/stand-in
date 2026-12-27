@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 export function openBook(path) {
-  let page = { away: true, bags: {}, visits: [] }
+  let page = { away: false, bags: {}, visits: [] }
   if (path) {
     try {
       page = JSON.parse(readFileSync(path, 'utf8'))

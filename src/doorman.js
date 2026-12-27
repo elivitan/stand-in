@@ -26,6 +26,7 @@ export function createDoorman({
   const present = (v) => v.state !== 'gone'
   const visitOf = (email) => page.visits.find((v) => v.guest === email && present(v))
 
+  // Bags can be packed while the owner is home. Nobody gets in until they leave.
   function goAway() {
     page.away = true
     page.visits = page.visits.filter(present)
@@ -33,10 +34,19 @@ export function createDoorman({
   }
 
   function leaveBag(bag) {
-    if (!page.away) throw new Refused('the owner is home')
     if (visitOf(bag.guest)) throw new Refused('this guest already has a copy')
     page.bags[bag.guest] = bag
     save()
+  }
+
+  // The owner changed their mind about a guest.
+  async function takeBack(guestEmail) {
+    const email = normalizeEmail(guestEmail)
+    delete page.bags[email]
+    save()
+    await arriving.get(email)?.catch(() => {})
+    const visit = visitOf(email)
+    return visit ? dismiss(visit) : true
   }
 
   // Two tabs opening at once must share one copy.
@@ -73,7 +83,7 @@ export function createDoorman({
       assertSealed(await platform.getNetworkPolicy(visit.copy), allowedHosts)
       await platform.writeFile(visit.copy, BAG_PATH, JSON.stringify(bag))
       // The owner may have come home, or time run out, while the copy was starting.
-      if (visit.state !== 'arriving' || !page.away || visit.expiresAt <= now()) {
+      if (visit.state !== 'arriving' || !page.away || page.bags[email] !== bag || visit.expiresAt <= now()) {
         throw new Refused('nothing was left for you')
       }
       visit.state = 'ready'
@@ -168,7 +178,7 @@ export function createDoorman({
     return Object.values(guests)
   }
 
-  return { goAway, leaveBag, admit, ask, sweep, comeHome, debrief }
+  return { goAway, leaveBag, takeBack, admit, ask, sweep, comeHome, debrief }
 }
 
 // A copy takes on the template's network rules. Check them on the copy itself

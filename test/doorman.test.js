@@ -18,6 +18,7 @@ function setup(options = {}) {
   platform.add('template')
   const clock = { t: 0 }
   const book = options.book ?? openBook()
+  book.page.away = true
   const doorman = createDoorman({ platform, book, template: 'template', now: () => clock.t, ...options })
   const copies = () => [...platform.sprites.keys()].filter((n) => n !== 'template')
   return { platform, clock, book, doorman, copies }
@@ -144,7 +145,8 @@ test('coming home empties the house, even mid-arrival', async () => {
     stillThere: 0,
     guests: [{ guest: LEE, asked: ['launch?', 'salary?'], unanswered: ['salary?'] }],
   })
-  assert.throws(() => doorman.leaveBag(bagFor(LEE)), Refused)
+  doorman.leaveBag(bagFor(LEE))
+  await assert.rejects(doorman.admit(LEE), Refused)
 })
 
 test('limits on guests, questions and length', async () => {
@@ -169,4 +171,16 @@ test('after a crash mid-arrival, a new doorman cleans up from the book', async (
   platform.add('standin-copy-half')
   assert.equal(await doorman.sweep(), 0)
   assert.equal(copies().length, 0)
+})
+
+test('taking a bag back destroys the copy, even one still starting', async () => {
+  const { doorman, copies } = setup()
+  doorman.leaveBag(bagFor(LEE))
+  await doorman.admit(LEE)
+  assert.equal(await doorman.takeBack(LEE), true)
+  assert.deepEqual(copies(), [])
+  doorman.leaveBag(bagFor(LEE))
+  const arriving = doorman.admit(LEE)
+  await Promise.all([assert.rejects(arriving, Refused), doorman.takeBack(LEE)])
+  assert.deepEqual(copies(), [])
 })

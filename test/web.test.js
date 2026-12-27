@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { openBook } from '../src/book.js'
+import { createDesk } from '../src/desk.js'
 import { createDoorman } from '../src/doorman.js'
 import { createSignIn } from '../src/signin.js'
 import { createWeb } from '../src/web.js'
@@ -13,7 +14,10 @@ const LEE = 'lee@work.com'
 async function setup(t, user = { email: 'Lee@Work.com', email_verified: true }) {
   const platform = fakePlatform()
   platform.add('template')
-  const doorman = createDoorman({ platform, book: openBook(), template: 'template' })
+  const book = openBook()
+  const doorman = createDoorman({ platform, book, template: 'template' })
+  const desk = createDesk({ platform, book, doorman, machine: 'owner', owner: 'Sam' })
+  doorman.goAway()
   doorman.leaveBag({ owner: 'Sam', guest: LEE, expiresAt: Date.now() + 60_000, items: [{ title: 'Launch', text: 'The 9th.' }] })
   const sent = []
   const workos = async (url, options) => {
@@ -21,7 +25,7 @@ async function setup(t, user = { email: 'Lee@Work.com', email_verified: true }) 
     return Response.json({ user })
   }
   const signIn = createSignIn({ clientId: 'client_1', redirectUri: `${BASE}/signed-in`, fetch: workos })
-  const server = createWeb({ base: BASE, owner: 'Sam', doorman, signIn })
+  const server = createWeb({ base: BASE, owner: 'Sam', ownerEmail: 'sam@home.org', desk, doorman, signIn })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   t.after(() => server.close())
 
@@ -101,4 +105,23 @@ test('signing out ends the session', async (t) => {
   await post('/signout')
   jar.set('session', old)
   assert.equal((await post('/arrive')).status, 401)
+})
+
+test('only the owner gets into the owner\'s side', async (t) => {
+  const { signInAs, post } = await setup(t)
+  assert.equal((await post('/home/look')).status, 401)
+  await signInAs()
+  for (const action of ['look', 'say', 'approve', 'leave', 'return']) {
+    assert.equal((await post(`/home/${action}`, { guest: LEE })).status, 403)
+  }
+})
+
+test('the owner sees who is in and can take a bag back', async (t) => {
+  const { signInAs, post, platform } = await setup(t, { email: 'sam@home.org', email_verified: true })
+  assert.equal((await signInAs()).back.headers.get('location'), '/home')
+  const { guests, away } = await (await post('/home/look')).json()
+  assert.equal(away, true)
+  assert.deepEqual(guests.map((g) => [g.guest, g.items, g.here]), [[LEE, ['Launch'], false]])
+  assert.deepEqual((await (await post('/home/take-back', { guest: LEE })).json()).guests, [])
+  assert.equal(platform.sprites.size, 1)
 })

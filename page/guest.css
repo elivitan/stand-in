@@ -7,3 +7,6 @@ body { font: 1.05rem/1.5 Georgia, serif; max-width: 38rem; margin: 3rem auto; pa
 textarea { display: block; box-sizing: border-box; width: 100%; margin: .3rem 0; font: inherit; }
 button { font: inherit; }
 footer { margin-top: 3rem; font-size: .9rem; color: #555; }
+.note { display: block; margin: .4rem 0; }
+.note input { margin-right: .5rem; }
+section form { border-top: 1px solid #ccc; margin-top: 2rem; }
