@@ -33,7 +33,7 @@ if (!guest) {
   show(`${owner} is away`, 'Making a copy just for you. This takes a few seconds.')
   try {
     const { until, questions } = await post('/arrive')
-    const when = new Date(until).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })
+    const when = new Date(until).toLocaleString('en', { weekday: 'long', hour: 'numeric', minute: '2-digit' })
     show(`${owner} is away. I'm standing in.`, `I only know what ${owner} left for you. I'll be gone on ${when}, and ${owner} will hear what you asked.`)
     for (const q of questions) {
       say('guest', q.question)
