@@ -5,18 +5,14 @@ import { createHash, randomBytes } from 'node:crypto'
 import { normalizeEmail } from './bag.js'
 
 const API = 'https://api.workos.com/user_management'
-const TEN_MINUTES = 600_000
 
-export function createSignIn({ clientId, redirectUri, fetch = globalThis.fetch, now = Date.now }) {
-  const started = new Map()
-
-  // The state goes in the guest's cookie too, so a link started in someone
-  // else's browser can't finish in this one.
+export function createSignIn({ clientId, redirectUri, fetch = globalThis.fetch }) {
+  // The state and verifier wait in the guest's own cookie. A link started in
+  // someone else's browser can't finish in this one, and nothing is lost if
+  // this machine sleeps while they look for the code.
   function start() {
-    for (const [state, s] of started) if (s.at + TEN_MINUTES < now()) started.delete(state)
     const state = randomBytes(24).toString('base64url')
     const verifier = randomBytes(48).toString('base64url')
-    started.set(state, { verifier, at: now() })
     const url = `${API}/authorize?${new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
@@ -26,13 +22,12 @@ export function createSignIn({ clientId, redirectUri, fetch = globalThis.fetch, 
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       code_challenge_method: 'S256',
     })}`
-    return { state, url }
+    return { keep: `${state}.${verifier}`, url }
   }
 
-  async function finish({ code, state, cookieState }) {
-    const s = started.get(state)
-    if (!code || !s || state !== cookieState || s.at + TEN_MINUTES < now()) throw new Error('this sign-in is stale')
-    started.delete(state)
+  async function finish({ code, state, kept }) {
+    const [keptState, verifier] = (kept ?? '').split('.')
+    if (!code || !state || !verifier || state !== keptState) throw new Error('this sign-in is stale')
     const res = await fetch(`${API}/authenticate`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -40,7 +35,7 @@ export function createSignIn({ clientId, redirectUri, fetch = globalThis.fetch, 
         client_id: clientId,
         grant_type: 'authorization_code',
         code,
-        code_verifier: s.verifier,
+        code_verifier: verifier,
       }),
       signal: AbortSignal.timeout(15_000),
     })

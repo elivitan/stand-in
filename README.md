@@ -19,6 +19,6 @@ Work in progress. What runs today, on real Sprites:
   through WorkOS, then talk to their copy. The owner's page, `/home`, is behind the
   same sign-in.
 
-Not built yet: hosting it, the voice, the looks.
+Not built yet: the voice, the looks.
 
     npm test

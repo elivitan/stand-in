@@ -16,7 +16,7 @@ async function setup(t, user = { email: 'Lee@Work.com', email_verified: true }) 
   platform.add('template')
   const book = openBook()
   const doorman = createDoorman({ platform, book, template: 'template' })
-  const desk = createDesk({ platform, book, doorman, machine: 'owner', owner: 'Sam' })
+  const desk = createDesk({ agent: assert.fail, book, doorman, owner: 'Sam' })
   doorman.goAway()
   doorman.leaveBag({ owner: 'Sam', guest: LEE, expiresAt: Date.now() + 60_000, items: [{ title: 'Launch', text: 'The 9th.' }] })
   const sent = []
@@ -25,7 +25,7 @@ async function setup(t, user = { email: 'Lee@Work.com', email_verified: true }) 
     return Response.json({ user })
   }
   const signIn = createSignIn({ clientId: 'client_1', redirectUri: `${BASE}/signed-in`, fetch: workos })
-  const server = createWeb({ base: BASE, owner: 'Sam', ownerEmail: 'sam@home.org', desk, doorman, signIn })
+  const server = createWeb({ base: BASE, book, owner: 'Sam', ownerEmail: 'sam@home.org', desk, doorman, signIn })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   t.after(() => server.close())
 
@@ -78,13 +78,11 @@ test('an unverified address does not count', async (t) => {
   assert.equal(jar.has('session'), false)
 })
 
-test('a sign-in link from another browser does not work here, or twice', async (t) => {
-  const { go, jar, signInAs } = await setup(t)
-  const { there } = await signInAs()
-  const state = there.searchParams.get('state')
-  jar.set('signin', state)
-  assert.equal((await go(`/signed-in?code=abc&state=${state}`)).headers.get('location'), '/?again')
+test('a sign-in link from another browser does not work here', async (t) => {
+  const { go, jar } = await setup(t)
   const fresh = new URL((await go('/signin')).headers.get('location')).searchParams.get('state')
+  await go('/signin')
+  assert.equal((await go(`/signed-in?code=abc&state=${fresh}`)).headers.get('location'), '/?again')
   jar.delete('signin')
   assert.equal((await go(`/signed-in?code=abc&state=${fresh}`)).headers.get('location'), '/?again')
 })

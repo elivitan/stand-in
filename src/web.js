@@ -1,7 +1,7 @@
 // The front door: sign in, meet your copy, ask. Everything a guest sends is
 // tied to the address they signed in with, never to one they typed.
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { Refused } from './doorman.js'
 
@@ -21,17 +21,15 @@ const HEADERS = {
   'cache-control': 'no-store',
 }
 
-export function createWeb({ base, owner, ownerEmail, desk, doorman, signIn, now = Date.now }) {
-  const sessions = new Map()
+export function createWeb({ base, book, owner, ownerEmail, desk, doorman, signIn, now = Date.now }) {
+  const sessions = (book.page.sessions ??= {})
   const origin = new URL(base).origin
   const secure = origin.startsWith('https:') ? '; Secure' : ''
   const cookie = (name, value, seconds) => `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure}`
 
   function guestOf(cookies) {
-    const s = sessions.get(cookies.session)
-    if (s && s.until > now()) return s.email
-    sessions.delete(cookies.session)
-    return null
+    const s = cookies.session && sessions[hash(cookies.session)]
+    return s && s.until > now() ? s.email : null
   }
 
   async function atHome(action, body) {
@@ -55,20 +53,22 @@ export function createWeb({ base, owner, ownerEmail, desk, doorman, signIn, now 
       return { status: 200, headers: { 'content-type': `${type}; charset=utf-8` }, body }
     }
     if (route === 'GET /signin') {
-      const { state, url: there } = signIn.start()
-      return redirect(there, cookie('signin', state, 600))
+      const { keep, url: there } = signIn.start()
+      return redirect(there, cookie('signin', keep, 600))
     }
     if (route === 'GET /signed-in') {
       let email
       try {
         const { code, state } = Object.fromEntries(url.searchParams)
-        email = await signIn.finish({ code, state, cookieState: cookies.signin })
+        email = await signIn.finish({ code, state, kept: cookies.signin })
       } catch (err) {
         console.error('sign-in failed:', err.message)
         return redirect('/?again', cookie('signin', '', 0))
       }
       const id = randomBytes(32).toString('base64url')
-      sessions.set(id, { email, until: now() + HALF_A_DAY })
+      for (const [key, s] of Object.entries(sessions)) if (s.until <= now()) delete sessions[key]
+      sessions[hash(id)] = { email, until: now() + HALF_A_DAY }
+      book.save()
       return redirect(email === ownerEmail ? '/home' : '/', cookie('session', id, HALF_A_DAY / 1000), cookie('signin', '', 0))
     }
 
@@ -77,7 +77,8 @@ export function createWeb({ base, owner, ownerEmail, desk, doorman, signIn, now 
     // Browsers always send Origin on a POST, so another site can't press our buttons.
     if (req.method !== 'POST' || req.headers.origin !== origin) return json(404, { error: 'not here' })
     if (route === 'POST /signout') {
-      sessions.delete(cookies.session)
+      if (cookies.session) delete sessions[hash(cookies.session)]
+      book.save()
       return { ...json(200, {}), headers: { 'set-cookie': cookie('session', '', 0) } }
     }
     if (!guest) return json(401, { error: 'sign in first' })
@@ -106,6 +107,8 @@ export function createWeb({ base, owner, ownerEmail, desk, doorman, signIn, now 
   })
 }
 
+// The book never holds a session id someone could use.
+const hash = (id) => createHash('sha256').update(id).digest('hex')
 const json = (status, value) => ({ status, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
 const redirect = (to, ...cookies) => ({ status: 302, headers: { location: to, 'set-cookie': cookies } })
 

@@ -1,17 +1,19 @@
-// Runs on the owner's machine, once per message: reads the message from
-// inbox.json, prints the reply. Memory is one JSON file next to it.
+// The owner's agent, listening for the front door and nobody else: only the
+// door's machine is granted this port. Memory is one JSON file.
+import { createServer } from 'node:http'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { debrief, emptyMemory, say } from './agent.js'
 
-const HOME = '/home/sprite'
+const MEMORY = '/home/sprite/memory.json'
 const { url } = JSON.parse(readFileSync('/opt/stand-in/model.json', 'utf8'))
-const mail = JSON.parse(readFileSync(`${HOME}/inbox.json`, 'utf8'))
 
-let memory = emptyMemory()
-try {
-  memory = JSON.parse(readFileSync(`${HOME}/memory.json`, 'utf8'))
-} catch (err) {
-  if (err.code !== 'ENOENT') throw err
+function remembered() {
+  try {
+    return JSON.parse(readFileSync(MEMORY, 'utf8'))
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err
+    return emptyMemory()
+  }
 }
 
 async function call(body) {
@@ -25,14 +27,27 @@ async function call(body) {
   return res.json()
 }
 
-// The same message can be delivered twice if the machine was asleep. Answer it once.
-if (memory.last?.id !== mail.id) {
+async function answer(mail) {
+  const memory = remembered()
+  // The same message can arrive twice if the first answer got lost. Answer it once.
+  if (memory.last?.id === mail.id) return memory.last.out
   memory.owner = mail.owner
   const out = mail.guests
     ? await debrief(memory, mail.guests, { call })
     : await say(memory, mail.message, { call, zone: mail.zone })
   memory.last = { id: mail.id, out }
-  writeFileSync(`${HOME}/memory.json.new`, JSON.stringify(memory, null, 2), { mode: 0o600 })
-  renameSync(`${HOME}/memory.json.new`, `${HOME}/memory.json`)
+  writeFileSync(`${MEMORY}.new`, JSON.stringify(memory, null, 2), { mode: 0o600 })
+  renameSync(`${MEMORY}.new`, MEMORY)
+  return out
 }
-process.stdout.write(JSON.stringify(memory.last.out))
+
+createServer(async (req, res) => {
+  try {
+    let text = ''
+    for await (const chunk of req) text += chunk
+    res.end(JSON.stringify(await answer(JSON.parse(text))))
+  } catch (err) {
+    console.error(err)
+    res.writeHead(500).end()
+  }
+}).listen(8080, '0.0.0.0')

@@ -4,18 +4,16 @@ import { randomUUID } from 'node:crypto'
 import { normalizeEmail, pack, review } from './bag.js'
 import { Refused } from './doorman.js'
 
-export function createDesk({ platform, book, doorman, machine, owner, zone = 'UTC', now = Date.now }) {
+// agent(mail) carries one message to the agent's machine and brings back its answer.
+export function createDesk({ agent, book, doorman, owner, zone = 'UTC', now = Date.now }) {
   const { page, save } = book
   page.suggestions ??= {}
   page.talk ??= []
   let queue = Promise.resolve()
 
-  // One message at a time: they share an inbox file.
+  // One message at a time, so the agent's memory is never written twice at once.
   function deliver(mail) {
-    const turn = queue.then(async () => {
-      await platform.writeFile(machine, '/home/sprite/inbox.json', JSON.stringify({ id: randomUUID(), owner, zone, ...mail }))
-      return JSON.parse(await platform.exec(machine, ['node', '/opt/stand-in/main.js']))
-    })
+    const turn = queue.then(() => agent({ id: randomUUID(), owner, zone, ...mail }))
     queue = turn.catch(() => {})
     return turn
   }

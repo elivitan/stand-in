@@ -3,6 +3,8 @@
 //   MODEL_URL=... node scripts/build.js <org> owner <name>
 // The template is what guests' copies are made from. It never holds anything
 // personal. It also gets a checkpoint, taken after sealing, and prints its id.
+// Its name has to start with standin-copy-, or the door's key can't copy it.
+// Everyone is made from the checkpoint, so nothing done to it later matters.
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { flyFetch } from './fly-fetch.js'
@@ -27,7 +29,9 @@ async function send(method, path, body) {
   if (!res.ok || text.includes('"type":"error"')) throw new Error(`${method} ${path}: ${res.status} ${text.slice(0, 300)}`)
 }
 
-await send('POST', '', { name })
+const isNew = !(await sprites.list(name)).includes(name)
+if (isNew) await send('POST', '', { name })
+else if (kind === 'template') throw new Error('a template is never changed, build a new one')
 for (const file of PROGRAMS[kind]) {
   const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
   await sprites.writeFile(name, `/opt/stand-in/${basename(file)}`, text)
@@ -41,4 +45,11 @@ if (kind === 'template') {
   const checkpoint = `sealed-${Date.now()}`
   await send('POST', `/${name}/checkpoint`, { id: checkpoint })
   console.log(checkpoint)
+}
+if (kind === 'owner') {
+  await send('PUT', `/${name}/services/agent`, {
+    endpoint: { port: 8080, protocol: 'http' },
+    restart: 'always',
+    process: { argv: ['node', '/opt/stand-in/main.js'] },
+  })
 }

@@ -1,6 +1,7 @@
 // Runs the front door on my laptop, with real copies on Fly.io.
 //   WORKOS_CLIENT_ID=... OWNER=Alex OWNER_EMAIL=... node scripts/serve.js <org> <owner machine> <template> <checkpoint> <book.json>
 import { flyFetch } from './fly-fetch.js'
+import { laptopAgent } from './laptop-agent.js'
 import { createSprites } from '../src/sprites.js'
 import { createDoorman } from '../src/doorman.js'
 import { createDesk } from '../src/desk.js'
@@ -18,9 +19,9 @@ const platform = createSprites({ token: '', checkpoint, fetch: flyFetch(org) })
 const book = openBook(bookPath)
 const doorman = createDoorman({ platform, book, template })
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-const desk = createDesk({ platform, book, doorman, machine, owner, zone })
+const desk = createDesk({ agent: laptopAgent(platform, machine), book, doorman, owner, zone })
 const signIn = createSignIn({ clientId, redirectUri: `${base}/signed-in` })
-createWeb({ base, owner, ownerEmail: normalizeEmail(OWNER_EMAIL), desk, doorman, signIn }).listen(Number(port), 'localhost', () => console.log(base))
+createWeb({ base, book, owner, ownerEmail: normalizeEmail(OWNER_EMAIL), desk, doorman, signIn }).listen(Number(port), 'localhost', () => console.log(base))
 
 const sweep = () => doorman.sweep().catch((err) => console.error('sweep failed:', err.message))
 await sweep()

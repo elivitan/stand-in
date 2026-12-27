@@ -20,20 +20,16 @@ const suggestion = {
 function setup() {
   const platform = fakePlatform()
   platform.add('template')
-  platform.add('owner')
   const mail = []
-  const guestExec = platform.exec
-  platform.exec = async (name, argv, options) => {
-    if (name !== 'owner') return guestExec(name, argv, options)
-    const letter = JSON.parse(platform.sprites.get('owner').files['/home/sprite/inbox.json'])
+  const agent = async (letter) => {
     mail.push(letter)
     if (platform.fail.owner) throw new Error('asleep')
-    return JSON.stringify(letter.guests ? { reply: 'Dana came by.' } : { reply: 'Waiting for you.', suggestions: [suggestion] })
+    return letter.guests ? { reply: 'Dana came by.' } : { reply: 'Waiting for you.', suggestions: [suggestion] }
   }
   const book = openBook()
   const now = () => 0
   const doorman = createDoorman({ platform, book, template: 'template', now })
-  const desk = createDesk({ platform, book, doorman, machine: 'owner', owner: 'Sam', now })
+  const desk = createDesk({ agent, book, doorman, owner: 'Sam', now })
   return { platform, mail, doorman, desk }
 }
 const tick = (desk, ...ids) =>
@@ -79,7 +75,7 @@ test('coming home clears the copies even if the agent cannot answer', async () =
   await doorman.admit(DANA)
   platform.fail.owner = true
   await assert.rejects(desk.comeHome(), /asleep/)
-  assert.deepEqual([...platform.sprites.keys()], ['template', 'owner'])
+  assert.deepEqual([...platform.sprites.keys()], ['template'])
 })
 
 test('messages wait their turn', async () => {

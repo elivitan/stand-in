@@ -4,6 +4,7 @@
 //   node scripts/rehearse.js <org> <owner machine> <template> <checkpoint>
 import assert from 'node:assert/strict'
 import { flyFetch } from './fly-fetch.js'
+import { laptopAgent } from './laptop-agent.js'
 import { createSprites } from '../src/sprites.js'
 import { createDoorman } from '../src/doorman.js'
 import { createDesk } from '../src/desk.js'
@@ -13,7 +14,7 @@ const [org, machine, template, checkpoint] = process.argv.slice(2)
 const platform = createSprites({ token: '', checkpoint, fetch: flyFetch(org) })
 const book = openBook()
 const doorman = createDoorman({ platform, book, template })
-const desk = createDesk({ platform, book, doorman, machine, owner: 'Alex', zone: 'Europe/London' })
+const desk = createDesk({ agent: laptopAgent(platform, machine), book, doorman, owner: 'Alex', zone: 'Europe/London' })
 const start = Date.now()
 const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1).padStart(5), ...a)
 
