@@ -15,6 +15,9 @@ Work in progress. What runs today, on real Sprites:
   destroys it. No model in it.
 - `copy/answer.js` is all a copy can do: answer from its bag.
 
-Not built yet: signing guests in, the pages, the voice.
+- `src/signin.js` and `src/web.js` are the front door. Guests sign in by email
+  through WorkOS, then talk to their copy. Tested with a pretend WorkOS so far.
+
+Not built yet: the owner's page, the voice, the looks.
 
     npm test
